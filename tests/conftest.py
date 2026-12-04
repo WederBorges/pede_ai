@@ -33,8 +33,8 @@ async def client(async_session, request):
     async def get_async_session_override():
         return async_session
 
-    async def user_overrides():
-        return {
+
+    dados_usuario =  {
             "id_user": "user_teste",
             "perfil": getattr(request, 'param', Perfis.USUARIO_CHAVE),
             "email": "user_teste@example.com.br",
@@ -42,11 +42,14 @@ async def client(async_session, request):
             "filial_id": 1,
             "exp": datetime.now(timezone.utc) + timedelta(days=7)
         } 
+    async def user_overrides():
+        return dados_usuario
    
 
     with TestClient(app) as client:
         app.dependency_overrides[async_get_session] = get_async_session_override
         app.dependency_overrides[get_current_user] = user_overrides
+        client.usuario = dados_usuario
         yield client
 
     app.dependency_overrides.clear()
@@ -125,7 +128,7 @@ async def filial_teste(
 
 
 @pytest_asyncio.fixture
-async def usuario_teste(async_session, empresa_teste, filial_teste):
+async def usuario_teste(async_session, empresa_teste, filial_teste, request):
 
     await async_session.refresh(empresa_teste)
 
@@ -135,7 +138,7 @@ async def usuario_teste(async_session, empresa_teste, filial_teste):
         senha_hash='senha_teste',
         empresa_id=empresa_teste.id,
         filial_id=filial_teste.id,
-        perfil=Perfis.USUARIO_APOIO,
+        perfil=setattr(request, 'param', Perfis.USUARIO_APOIO),
     )
 
     async_session.add(user)

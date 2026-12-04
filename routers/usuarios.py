@@ -108,8 +108,25 @@ async def read_user(id_user: int, session=Depends(async_get_session)):
     '/{id_user}', status_code=HTTPStatus.OK, response_model=s_Usuario_Update_out
 )
 async def update_user(
-    id_user: int, dados: s_Usuario_update_, session=Depends(async_get_session)
+    id_user: int,
+    dados: s_Usuario_update_, 
+    session=Depends(async_get_session),
+    cred=Depends(get_current_user)
 ):
+
+
+    perfil_atual = cred['perfil']
+    permitidos = GESTAO_DE_ACESSOS.get(perfil_atual,[])
+
+
+    if 'perfil' in dados.model_fields_set:
+
+        if dados.perfil not in permitidos:
+            raise HTTPException(
+                HTTPStatus.FORBIDDEN,
+                detail='Você não possui permissão'
+            )
+
 
     stmt = select(User).where(User.id == id_user)
     user = await session.scalar(stmt)
