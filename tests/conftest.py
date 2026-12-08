@@ -138,7 +138,7 @@ async def usuario_teste(async_session, empresa_teste, filial_teste, request):
         senha_hash='senha_teste',
         empresa_id=empresa_teste.id,
         filial_id=filial_teste.id,
-        perfil=setattr(request, 'param', Perfis.USUARIO_APOIO),
+        perfil=getattr(request, 'param', Perfis.USUARIO_APOIO),
     )
 
     async_session.add(user)

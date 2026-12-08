@@ -126,13 +126,22 @@ async def update_user(
                 HTTPStatus.FORBIDDEN,
                 detail='Você não possui permissão'
             )
-
+    
 
     stmt = select(User).where(User.id == id_user)
     user = await session.scalar(stmt)
 
+    if user:
+        if user.perfil not in permitidos:
+            raise HTTPException(
+                HTTPStatus.FORBIDDEN,
+                detail='Você não possui permissão 2'
+            )
+
     if not user:
         raise HTTPException(HTTPStatus.NOT_FOUND, detail='Usuário inexistente')
+
+
 
     if dados.email is not None and dados.email != user.email:
         stmt = select(User).where(User.email == dados.email)

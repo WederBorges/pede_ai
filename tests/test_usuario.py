@@ -7,6 +7,7 @@ from sqlalchemy import select
 from models.enums_perfil import Perfis
 from models.usuarios import User
 from schemas.schemas_usuario import s_Usuario_out
+from tests.conftest import usuario_teste
 
 
 @pytest.mark.asyncio
@@ -23,7 +24,7 @@ async def test_create_user(client, async_session, empresa_teste):
 
     response = client.post('/usuarios', json=dados)
 
-    assert response.status_code == HTTPStatus.OK
+    assert response.status_code == HTTPStatus.CREATED
     stmt = select(User).where(User.id == response.json()['id'])
     user_bd = await async_session.scalar(stmt)
     assert user_bd.id == response.json()['id']
@@ -265,7 +266,11 @@ async def test_update_usuario_email_duplicado(
     ],
     indirect=['client'],
 )
-
+@pytest.mark.parametrize(
+    'usuario_teste',
+    [Perfis.USUARIO_FILIAL],
+    indirect=True,
+)
 @pytest.mark.asyncio
 async def test_verificar_autorizacoes_update_user(
     client, 
@@ -300,3 +305,80 @@ async def test_verificar_autorizacoes_update_user(
         stmt = select(User).where(User.email == dados['email'])
         user = await async_session.scalar(stmt)
         assert user is None
+
+
+
+@pytest.mark.parametrize(
+    ('client', 'usuario_teste', 'http_esperado'),
+    [
+        # Usuário chave
+        (Perfis.USUARIO_CHAVE, Perfis.USUARIO_CHAVE, HTTPStatus.FORBIDDEN),
+        (Perfis.USUARIO_CHAVE, Perfis.USUARIO_APOIO, HTTPStatus.OK),
+        (Perfis.USUARIO_CHAVE, Perfis.USUARIO_CORPORATIVO, HTTPStatus.OK),
+        (Perfis.USUARIO_CHAVE, Perfis.USUARIO_FILIAL, HTTPStatus.OK),
+        (Perfis.USUARIO_CHAVE, Perfis.OPERADOR, HTTPStatus.OK),
+
+        # Usuário apoio
+        (Perfis.USUARIO_APOIO, Perfis.USUARIO_CHAVE, HTTPStatus.FORBIDDEN),
+        (Perfis.USUARIO_APOIO, Perfis.USUARIO_APOIO, HTTPStatus.FORBIDDEN),
+        (Perfis.USUARIO_APOIO, Perfis.USUARIO_CORPORATIVO, HTTPStatus.OK),
+        (Perfis.USUARIO_APOIO, Perfis.USUARIO_FILIAL, HTTPStatus.OK),
+        (Perfis.USUARIO_APOIO, Perfis.OPERADOR, HTTPStatus.OK),
+
+        # Usuário corporativo não pode criar usuários
+        (Perfis.USUARIO_CORPORATIVO, Perfis.USUARIO_CHAVE, HTTPStatus.FORBIDDEN),
+        (Perfis.USUARIO_CORPORATIVO, Perfis.USUARIO_APOIO, HTTPStatus.FORBIDDEN),
+        (Perfis.USUARIO_CORPORATIVO, Perfis.USUARIO_CORPORATIVO, HTTPStatus.FORBIDDEN),
+        (Perfis.USUARIO_CORPORATIVO, Perfis.USUARIO_FILIAL, HTTPStatus.FORBIDDEN),
+        (Perfis.USUARIO_CORPORATIVO, Perfis.OPERADOR, HTTPStatus.FORBIDDEN),
+
+        # Usuário filial não pode criar usuários
+        (Perfis.USUARIO_FILIAL, Perfis.USUARIO_CHAVE, HTTPStatus.FORBIDDEN),
+        (Perfis.USUARIO_FILIAL, Perfis.USUARIO_APOIO, HTTPStatus.FORBIDDEN),
+        (Perfis.USUARIO_FILIAL, Perfis.USUARIO_CORPORATIVO, HTTPStatus.FORBIDDEN),
+        (Perfis.USUARIO_FILIAL, Perfis.USUARIO_FILIAL, HTTPStatus.FORBIDDEN),
+        (Perfis.USUARIO_FILIAL, Perfis.OPERADOR, HTTPStatus.FORBIDDEN),
+
+        # Operador não pode criar usuários
+        (Perfis.OPERADOR, Perfis.USUARIO_CHAVE, HTTPStatus.FORBIDDEN),
+        (Perfis.OPERADOR, Perfis.USUARIO_APOIO, HTTPStatus.FORBIDDEN),
+        (Perfis.OPERADOR, Perfis.USUARIO_CORPORATIVO, HTTPStatus.FORBIDDEN),
+        (Perfis.OPERADOR, Perfis.USUARIO_FILIAL, HTTPStatus.FORBIDDEN),
+        (Perfis.OPERADOR, Perfis.OPERADOR, HTTPStatus.FORBIDDEN),
+    ],
+    indirect=['client', 'usuario_teste'],
+)
+
+
+@pytest.mark.asyncio
+async def test_verificar_autorizacoes_update_user_nome(
+    client, 
+    async_session,
+    usuario_teste,
+    http_esperado,
+    empresa_teste,
+    filial_teste
+):
+
+    dados = {
+    'nome': 'usuario_teste',
+    'email': 'test_email@xample.com.br',
+    }        
+
+    
+    response = client.patch(f"/usuarios/{usuario_teste.id}", json=dados)
+
+    assert response.status_code == http_esperado, response.json()
+
+    if response.status_code == HTTPStatus.OK:
+        stmt = select(User).where(User.id == response.json()['id'])
+        user = await async_session.scalar(stmt)
+        assert user is not None
+        
+
+    elif response.status_code == HTTPStatus.FORBIDDEN:
+        stmt = select(User).where(User.email == dados['email'])
+        user = await async_session.scalar(stmt)
+        assert user is None
+
+
