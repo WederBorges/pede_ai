@@ -570,15 +570,14 @@ async def test_lista_pedido_inexistente(client):
 
     response = client.get(f'pedido/lista-pedidos')
 
-    assert response.status_code == HTTPStatus.OK
-    assert response.json()['detail'] == 'Nenhum pedido encontrado'
+    assert response.status_code == HTTPStatus.OK,response.json()
+    assert response.json() == {"detail":"Nenhum pedido encontrado"}
 
 
 @pytest.mark.asyncio
 async def test_lista_pedido(client, async_session ,pedido_com_status, carrinho_com_item_teste, pedido_itens):
 
     response = client.get(f'pedido/lista-pedidos')
-
     
 
     pedido = {
@@ -599,8 +598,7 @@ async def test_lista_pedido(client, async_session ,pedido_com_status, carrinho_c
             }
         ],
     }
-    
-    print(pedido)
+
     assert response.status_code == HTTPStatus.OK
     assert response.json() == [pedido]
 

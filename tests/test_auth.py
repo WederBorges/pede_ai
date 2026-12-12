@@ -1,5 +1,4 @@
 from http import HTTPStatus
-from tkinter import NO
 
 from models.enums_perfil import Perfis
 import pytest

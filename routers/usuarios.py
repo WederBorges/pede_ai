@@ -48,6 +48,7 @@ async def create_user(
     await validar_filial_e_empresas(
         session=session,
         dados=dados,
+        cred=cred,
         empresa_id_atual=dados.empresa_id,
         filial_id_atual=dados.filial_id,
     )
@@ -111,7 +112,7 @@ async def update_user(
     id_user: int,
     dados: s_Usuario_update_, 
     session=Depends(async_get_session),
-    cred=Depends(get_current_user)
+    cred=Depends(get_current_user),
 ):
 
 
@@ -150,7 +151,7 @@ async def update_user(
         if email_existente:
             raise HTTPException(HTTPStatus.CONFLICT, detail='Email já cadastrado')
 
-    await validar_filial_e_empresas(session, dados, empresa_id_atual=user.empresa_id)
+    await validar_filial_e_empresas(session, dados, cred,empresa_id_atual=user.empresa_id, empresta_destino_id=dados.perfil)
 
     try:
         model = dados.model_dump(exclude_unset=True)

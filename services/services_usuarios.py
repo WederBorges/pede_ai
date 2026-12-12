@@ -4,14 +4,18 @@ from os import getenv
 from pwdlib import PasswordHash
 from fastapi import HTTPException
 from sqlalchemy import select
-
+from models.enums_perfil import Perfis
 from models.empresas_e_filiais import Empresas, Filiais
 
 
 async def validar_filial_e_empresas(
-    session, dados, empresa_id_atual=None, filial_id_atual=None
+    session, dados, cred, empresa_id_atual=None, filial_id_atual=None, empresta_destino_id=None
 ):
 
+    
+    perfil_usu_atual = cred['perfil']
+
+    
     empresa_id = (
         dados.empresa_id if dados.empresa_id is not None else empresa_id_atual
     )  # rota patch
@@ -19,6 +23,14 @@ async def validar_filial_e_empresas(
         dados.filial_id if dados.filial_id is not None else filial_id_atual
     )  # rota post (create_user)
 
+    if perfil_usu_atual != Perfis.USUARIO_CHAVE:
+            if empresa_id != cred['empresa_id'] or empresta_destino_id != cred['perfil']:
+                raise HTTPException(
+                    HTTPStatus.FORBIDDEN,
+                    detail='Você não possui permissão para esta empresa'
+                )
+       
+    
     if empresa_id is not None:
         stmt = select(Empresas).where(Empresas.id == empresa_id)
         validacao = await session.scalar(stmt)
